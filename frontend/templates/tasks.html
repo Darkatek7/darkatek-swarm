@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<title>Tasks · Darkatek Swarm</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>body{background:#0a0a0a;color:#e5e5e5;font-family:ui-monospace,monospace}.card{background:#141414;border:1px solid #2a2a2a}.tag{background:#1f2937;padding:2px 8px;border-radius:4px;font-size:11px}</style>
+</head>
+<body class="min-h-screen p-6">
+<div class="max-w-6xl mx-auto">
+  <div class="mb-6"><a href="/" class="text-amber-400 hover:underline">← Back to Dashboard</a></div>
+  <h1 class="text-3xl font-bold mb-6">📋 All Tasks</h1>
+
+  <div class="card rounded-lg p-4">
+    <div class="flex gap-2 mb-4 text-xs">
+      <button onclick="filter('all')" class="px-3 py-1 rounded bg-zinc-800">all</button>
+      <button onclick="filter('queued')" class="px-3 py-1 rounded bg-zinc-800">queued</button>
+      <button onclick="filter('running')" class="px-3 py-1 rounded bg-zinc-800">running</button>
+      <button onclick="filter('done')" class="px-3 py-1 rounded bg-zinc-800">done</button>
+      <button onclick="filter('failed')" class="px-3 py-1 rounded bg-zinc-800">failed</button>
+    </div>
+    <div id="list" class="space-y-2"></div>
+  </div>
+</div>
+<script>
+let currentFilter = 'all';
+async function load() {
+  const url = currentFilter === 'all' ? '/api/tasks?limit=200' : `/api/tasks?status=${currentFilter}&limit=200`;
+  const r = await fetch(url);
+  const tasks = await r.json();
+  const el = document.getElementById('list');
+  if (tasks.length === 0) { el.innerHTML = '<div class="text-zinc-500 text-sm">No tasks.</div>'; return; }
+  el.innerHTML = tasks.map(t => `
+    <div class="bg-zinc-900 rounded p-3 border border-zinc-800">
+      <div class="flex items-start justify-between">
+        <div class="flex-1">
+          <div class="font-bold">#${t.id} ${t.title} <span class="tag">${t.priority}</span></div>
+          <div class="text-xs text-zinc-500 mt-1">${t.agent_name || 'unassigned'} · ${t.status === 'done' ? '✓' : t.status === 'failed' ? '✗' : '⏳'} ${t.status}</div>
+          ${t.description ? `<div class="text-xs text-zinc-400 mt-1">${t.description}</div>` : ''}
+          ${t.error ? `<div class="text-xs text-red-400 mt-1">Error: ${t.error}</div>` : ''}
+          ${t.result ? `<div class="text-xs text-green-400 mt-1">Result: ${t.result.slice(0,200)}${t.result.length>200?'...':''}</div>` : ''}
+          <div class="flex gap-1 mt-2">${(t.required_skills||[]).map(s => '<span class="tag">'+s+'</span>').join('')}</div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+function filter(s) { currentFilter = s; load(); }
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>
