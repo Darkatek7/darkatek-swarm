@@ -6,7 +6,10 @@ import json
 
 from ..db import get_db
 from ..models import Agent, Task
+from ..models.auth import ApiKey
 from ..schemas import TaskCreate, TaskOut
+from ..auth import require_agent
+from ..webhooks import fire_sync
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
@@ -43,7 +46,11 @@ def list_tasks(status: str | None = None, limit: int = 100, db: Session = Depend
 
 
 @router.post("", response_model=TaskOut)
-def create_task(task: TaskCreate, db: Session = Depends(get_db)):
+def create_task(
+    task: TaskCreate,
+    db: Session = Depends(get_db),
+    api_key: ApiKey | None = Depends(require_agent),
+):
     agent = pick_agent(db, task.required_skills)
     t = Task(
         title=task.title,
@@ -52,11 +59,20 @@ def create_task(task: TaskCreate, db: Session = Depends(get_db)):
         required_skills=task.required_skills,
         payload=task.payload,
         agent_id=agent.id if agent else None,
-        status="queued" if agent else "queued",  # stays queued if no agent
+        status="queued",
     )
     db.add(t)
     db.commit()
     db.refresh(t)
+    fire_sync(
+        "task_dispatched",
+        title="Task Dispatched",
+        emoji="📋",
+        task_id=t.id,
+        priority=t.priority,
+        title_field=t.title,
+        agent=agent.name if agent else "unassigned",
+    )
     return t
 
 
@@ -105,6 +121,16 @@ def complete_task(
     if t.agent:
         t.agent.status = "online"
     db.commit()
+    fire_sync(
+        "task_done" if success else "task_failed",
+        title=f"Task {'Done' if success else 'Failed'}",
+        emoji="✅" if success else "❌",
+        task_id=t.id,
+        title_field=t.title,
+        agent=t.agent.name if t.agent else "?",
+        priority=t.priority,
+        ping_here=not success,
+    )
     return {"ok": True, "status": t.status}
 
 

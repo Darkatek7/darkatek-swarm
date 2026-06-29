@@ -1,0 +1,19 @@
+[Unit]
+Description=Darkatek Swarm Heartbeat Daemon
+Documentation=https://github.com/Darkatek7/darkatek-swarm
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile=-/etc/swarm/agent.env
+ExecStart=/usr/local/bin/swarm-heartbeat
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=swarm-heartbeat
+
+[Install]
+WantedBy=multi-user.target
