@@ -11,6 +11,10 @@ services:
       - "8084:8084"
     environment:
       - SWARM_DB_PATH=/data/swarm.db
+      - SWARM_MASTER_KEY=${SWARM_MASTER_KEY:-sk_admin_dev_only_change_me}
+      - SWARM_DISCORD_WEBHOOK=${SWARM_DISCORD_WEBHOOK:-}
+      - SWARM_DISCORD_EVENTS=${SWARM_DISCORD_EVENTS:-task_dispatched,task_done,task_failed,agent_offline}
+      - SWARM_AUTH_DISABLED=${SWARM_AUTH_DISABLED:-false}
     volumes:
       - swarm_data:/data
     healthcheck:
